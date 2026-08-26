@@ -155,9 +155,12 @@ public partial class SettingsWindow : Window
         }
         catch (Exception ex)
         {
-            // Defensive: SyncNowAsync swallows install-side exceptions and
-            // returns SyncOutcome.Failed, but a hard crash deeper in the
-            // orchestrator shouldn't take down the window.
+            // Two things land here on purpose: ReleaseLookupException (the
+            // release exists but has no usable asset — the user needs to see
+            // the real reason, not "already up to date"), and any hard crash
+            // deeper in the orchestrator that shouldn't take down the window.
+            // Install-side failures don't reach here; SyncNowAsync turns them
+            // into SyncOutcome.Failed after toasting.
             _toast.Show("Sync failed", ex.Message);
         }
         finally

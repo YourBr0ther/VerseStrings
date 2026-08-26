@@ -56,4 +56,22 @@ public class PacksTests
     {
         Assert.All(Packs.All, p => Assert.False(string.IsNullOrWhiteSpace(p.Author)));
     }
+
+    [Theory]
+    [InlineData("StarStrings-LIVE.zip")] // current upstream naming (Aug 2026, split LIVE/PTU releases)
+    [InlineData("StarStrings.zip")]      // pre-Aug-2026 naming, kept for compatibility
+    public void StarStrings_AssetPattern_MatchesLiveAssetNames(string assetName)
+    {
+        // Why: upstream renamed the release asset in Aug 2026 and the app
+        // silently reported NoChange for weeks. Pin both spellings.
+        var pack = Packs.ById("StarStrings")!;
+        Assert.Equal(assetName, AssetMatcher.SelectFirst(new[] { "readme.md", assetName }, pack.AssetPattern));
+    }
+
+    [Fact]
+    public void StarStrings_AssetPattern_RejectsPtuAsset()
+    {
+        var pack = Packs.ById("StarStrings")!;
+        Assert.Null(AssetMatcher.SelectFirst(new[] { "StarStrings-PTU.zip" }, pack.AssetPattern));
+    }
 }

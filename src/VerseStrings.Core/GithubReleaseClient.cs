@@ -14,6 +14,15 @@ public sealed class GithubReleaseClient
         _http = http;
     }
 
+    /// <summary>
+    /// Resolves the latest release of <paramref name="repo"/> to the asset
+    /// matching <paramref name="assetPattern"/>. Returns <c>null</c> when the
+    /// request fails or the release has no assets yet (both transient — the
+    /// caller should stay quiet and retry next interval). Throws
+    /// <see cref="ReleaseLookupException"/> when assets exist but none is
+    /// usable — that's a layout change upstream and must be surfaced, not
+    /// mistaken for "already up to date".
+    /// </summary>
     public async Task<ReleaseInfo?> GetLatestAsync(string repo, string assetPattern, CancellationToken ct = default)
     {
         var payload = await FetchLatestPayloadAsync(repo, ct);
@@ -22,16 +31,34 @@ public sealed class GithubReleaseClient
         var assetNames = payload.Assets
             .Select(a => a.Name)
             .Where(n => !string.IsNullOrEmpty(n))
-            .Cast<string>();
+            .Cast<string>()
+            .ToList();
+        if (assetNames.Count == 0) return null;
+
         var matchedName = AssetMatcher.SelectFirst(assetNames, assetPattern);
-        if (matchedName is null) return null;
+        if (matchedName is null)
+        {
+            throw new ReleaseLookupException(
+                $"{repo} release \"{payload.TagName}\" has no asset matching \"{assetPattern}\". " +
+                $"Assets present: {string.Join(", ", assetNames)}. " +
+                "The pack author may have renamed their download — check for a VerseStrings update.");
+        }
 
         var asset = payload.Assets.First(a =>
             string.Equals(a.Name, matchedName, StringComparison.Ordinal));
-        if (string.IsNullOrWhiteSpace(asset.BrowserDownloadUrl)) return null;
+        if (string.IsNullOrWhiteSpace(asset.BrowserDownloadUrl))
+        {
+            throw new ReleaseLookupException(
+                $"{repo} release \"{payload.TagName}\" asset \"{matchedName}\" has no download URL.");
+        }
 
         var sha256 = ExtractSha256(asset.Digest);
-        if (sha256 is null) return null;
+        if (sha256 is null)
+        {
+            throw new ReleaseLookupException(
+                $"{repo} release \"{payload.TagName}\" asset \"{matchedName}\" has no SHA-256 digest, " +
+                "so its download can't be verified.");
+        }
 
         return new ReleaseInfo(
             TagName: payload.TagName,

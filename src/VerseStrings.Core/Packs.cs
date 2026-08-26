@@ -15,7 +15,11 @@ public static class Packs
             DisplayName: "StarStrings",
             Author: "MrKraken",
             Repo: "MrKraken/StarStrings",
-            AssetPattern: "StarStrings.zip"),
+            // Upstream split into "latest" (StarStrings-LIVE.zip) and a
+            // prerelease "latest-ptu" (StarStrings-PTU.zip) in Aug 2026;
+            // before that the asset was plain StarStrings.zip. Accept both
+            // LIVE spellings, anchored so PTU can never match.
+            AssetPattern: @"^StarStrings(-LIVE)?\.zip$"),
 
         new Pack(
             Id: "ScCompLangPack",

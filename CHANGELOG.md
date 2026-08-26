@@ -6,6 +6,39 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.17] — 2026-08-26
+
+StarStrings updates resume; "no matching asset" is now surfaced instead of swallowed.
+
+### Fixed
+- **StarStrings updates silently stopped.** Upstream `MrKraken/StarStrings`
+  split its releases into `latest` (asset `StarStrings-LIVE.zip`) and a
+  prerelease `latest-ptu` (`StarStrings-PTU.zip`) in August 2026. The pack
+  definition required an exact `StarStrings.zip`, so the release client found
+  no asset and every check reported "no change". The pattern is now
+  `^StarStrings(-LIVE)?\.zip$` — matches both the old and new LIVE names,
+  never PTU.
+- **A release with no usable asset no longer masquerades as "up to date".**
+  `GithubReleaseClient.GetLatestAsync` now throws `ReleaseLookupException`
+  when the latest release has assets but none matches the pack's pattern
+  (or the match has no download URL / SHA-256 digest). The message names
+  the repo, tag, expected pattern, and the assets actually present, so the
+  next upstream rename is diagnosable from the toast alone. Transient
+  failures (HTTP error, release with zero assets) still return `null` and
+  stay quiet.
+  - Tray polling loop toasts the lookup failure once per distinct message
+    (not every 15 minutes), and resets once a check succeeds.
+  - Tray **Check now** and pack switching surface it via the existing
+    "Update check failed" toast; the standalone **Sync now** button via
+    its existing "Sync failed" toast.
+
+### Added
+- `GithubReleaseClientTests` — first coverage of the release client, using a
+  stub `HttpMessageHandler`: match, no-match (throws), missing digest
+  (throws), HTTP failure (null), zero assets (null).
+- `PacksTests` pins the StarStrings pattern against both LIVE spellings and
+  rejects the PTU asset.
+
 ## [0.1.16] — 2026-05-22
 
 Standalone run mode.
@@ -426,7 +459,8 @@ Initial release.
 - Inno Setup installer (`VerseStringsSetup-<version>.exe`) — per-user install to `%LOCALAPPDATA%\Programs\VerseStrings\`, no admin required, proper uninstall entry under Apps & Features.
 - GitHub Actions release workflow — push a `v*` tag to build the self-contained exe, compile the installer, compute SHA-256, and create a GitHub release with the installer attached.
 
-[Unreleased]: https://github.com/YourBr0ther/VerseStrings/compare/v0.1.16...HEAD
+[Unreleased]: https://github.com/YourBr0ther/VerseStrings/compare/v0.1.17...HEAD
+[0.1.17]: https://github.com/YourBr0ther/VerseStrings/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/YourBr0ther/VerseStrings/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/YourBr0ther/VerseStrings/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/YourBr0ther/VerseStrings/compare/v0.1.13...v0.1.14

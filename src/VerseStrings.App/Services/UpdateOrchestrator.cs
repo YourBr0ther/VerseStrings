@@ -13,6 +13,11 @@ public sealed class UpdateOrchestrator : IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly SemaphoreSlim _checkLock = new(1, 1);
 
+    // Last ReleaseLookupException message the polling loop toasted. Upstream
+    // layout changes persist until we ship a new pattern, so without this the
+    // tray would nag every interval with the same text.
+    private string? _lastLookupFailure;
+
     public UpdateOrchestrator(
         SettingsStore settingsStore,
         GithubReleaseClient github,
@@ -61,7 +66,9 @@ public sealed class UpdateOrchestrator : IDisposable
     /// the caller can toast "already up to date" / "game running" / etc.
     /// Unlike the tray's polling loop, this does not block waiting for Star
     /// Citizen to exit — the user is in front of the window and can re-click
-    /// Sync once the game is closed.
+    /// Sync once the game is closed. A <see cref="ReleaseLookupException"/>
+    /// (release exists, no usable asset) propagates so the caller's failure
+    /// toast carries the real reason instead of "already up to date".
     /// </summary>
     public async Task<SyncOutcome> SyncNowAsync(CancellationToken ct = default)
     {
@@ -78,10 +85,22 @@ public sealed class UpdateOrchestrator : IDisposable
             try
             {
                 await RunCheckAsync(ct, waitForGameExit: true);
+                _lastLookupFailure = null;
             }
             catch (OperationCanceledException)
             {
                 return;
+            }
+            catch (ReleaseLookupException ex)
+            {
+                // The release is there but we can't pick an asset from it —
+                // e.g. the pack author renamed their zip. Say so once; the
+                // manual "Check now" path re-toasts on demand.
+                if (!string.Equals(ex.Message, _lastLookupFailure, StringComparison.Ordinal))
+                {
+                    _lastLookupFailure = ex.Message;
+                    _toast.Show("VerseStrings can't read the latest release", ex.Message);
+                }
             }
             catch (Exception ex)
             {

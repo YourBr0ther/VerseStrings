@@ -9,9 +9,11 @@ namespace VerseStrings.Services;
 public enum SyncOutcome
 {
     /// <summary>No work needed: SHA matches, or no LIVE folder configured,
-    /// or the upstream release returned nothing. The orchestrator stays
-    /// silent in these cases; the caller decides whether to toast "already
-    /// up to date" or stay quiet.</summary>
+    /// or the release request failed / the release has no assets yet. The
+    /// orchestrator stays silent in these cases; the caller decides whether
+    /// to toast "already up to date" or stay quiet. (A release that exists
+    /// but has no usable asset is <em>not</em> NoChange — it throws
+    /// <see cref="Core.ReleaseLookupException"/>.)</summary>
     NoChange,
 
     /// <summary>A new release was downloaded, verified, and applied. The
